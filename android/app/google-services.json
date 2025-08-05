@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "173003351744",
+    "project_id": "glucoser-tracker",
+    "storage_bucket": "glucoser-tracker.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:173003351744:android:b95264feb2e1456c9b2f25",
+        "android_client_info": {
+          "package_name": "com.example.glucose_tracker"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAt6g8MT6T8Z2BC1S3G_CCHEAqci7RC_V8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

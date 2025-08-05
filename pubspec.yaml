@@ -1,0 +1,33 @@
+name: glucose_tracker
+description: "A new Flutter project."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.3 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Firebase Core & Auth
+  firebase_core: ^2.30.0
+  firebase_auth: ^4.17.0
+  cloud_firestore: ^4.0.0
+  # Icon fonts
+  cupertino_icons: ^1.0.2
+
+  # State management (optional)
+  provider: ^6.1.1
+  shared_preferences: ^2.0.6
+  intl: ^0.18.1
+  fl_chart: ^0.64.0  # Updated to a more recent version
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^2.0.0
+
+flutter:
+  uses-material-design: true
