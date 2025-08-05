@@ -1,305 +1,271 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:intl/intl.dart';
-import 'dart:convert';
-import 'package:glucose_tracker/models/glucose_record.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import '../widgets/header_clipper.dart';
+import '../widgets/stat_column.dart';
+import '../widgets/glucose_log_tile.dart';
+import '../widgets/medication_log_tile.dart';
+import '../widgets/weight_log_tile.dart';
 
-import 'charts_page.dart';
-import 'history_page.dart';
-import '../widgets/measurement_card.dart';
-
-class GlucoseHomePage extends StatefulWidget {
-  const GlucoseHomePage({super.key});
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
 
   @override
-  State<GlucoseHomePage> createState() => _GlucoseHomePageState();
+  State<HomePage> createState() => _HomePageState();
 }
 
-class _GlucoseHomePageState extends State<GlucoseHomePage> {
-  List<GlucoseRecord> get latestRecords {
-    return _records.length <= 7 ? _records : _records.sublist(0, 7);
-  }
-
-  final List<GlucoseRecord> _records = [];
-  final TextEditingController _valueController = TextEditingController();
-  final TextEditingController _notesController = TextEditingController();
-
-  DateTime _selectedDate = DateTime.now();
-  TimeOfDay _selectedTime = TimeOfDay.now();
-
-  User? _currentUser;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadRecords();
-    _loadCurrentUser();
-  }
-
-  Future<void> _loadCurrentUser() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      print('🟢 User loaded:');
-      print('UID: ${user.uid}');
-      print('Email: ${user.email}');
-      print('Name: ${user.displayName}');
-    } else {
-      print('🔴 No current user found.');
-    }
-
-    setState(() {
-      _currentUser = user;
-    });
-  }
-
-
-  Future<void> _loadRecords() async {
-    final prefs = await SharedPreferences.getInstance();
-    final recordsJson = prefs.getStringList('glucoseRecords') ?? [];
-    setState(() {
-      _records.addAll(
-        recordsJson.map((json) => GlucoseRecord.fromJson(jsonDecode(json))).toList()
-          ..sort((a, b) => b.dateTime.compareTo(a.dateTime)),
-      );
-    });
-  }
-
-  Future<void> _saveRecords() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(
-      'glucoseRecords',
-      _records.map((r) => jsonEncode(r.toJson())).toList(),
-    );
-  }
-
-  Future<void> _addRecord() async {
-    if (_valueController.text.isEmpty) return;
-
-    final record = GlucoseRecord(
-      value: double.parse(_valueController.text),
-      dateTime: DateTime(
-        _selectedDate.year,
-        _selectedDate.month,
-        _selectedDate.day,
-        _selectedTime.hour,
-        _selectedTime.minute,
-      ),
-      notes: _notesController.text.isNotEmpty ? _notesController.text : null,
-    );
-
-    setState(() {
-      _records.insert(0, record);
-      _records.sort((a, b) => b.dateTime.compareTo(a.dateTime));
-    });
-
-    _valueController.clear();
-    _notesController.clear();
-    await _saveRecords();
-  }
-
-  Future<void> _selectDate(BuildContext context) async {
-    final pickedDate = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(2000),
-      lastDate: DateTime.now(),
-    );
-    if (pickedDate != null) {
-      setState(() {
-        _selectedDate = pickedDate;
-      });
-    }
-  }
-
-  Future<void> _selectTime(BuildContext context) async {
-    final pickedTime = await showTimePicker(
-      context: context,
-      initialTime: _selectedTime,
-    );
-    if (pickedTime != null) {
-      setState(() {
-        _selectedTime = pickedTime;
-      });
-    }
-  }
-
-  void _logout() async {
-    await FirebaseAuth.instance.signOut();
-    if (context.mounted) {
-      Navigator.of(context).pushReplacementNamed('/login'); // hoặc điều hướng đến trang đăng nhập
-    }
-  }
+class _HomePageState extends State<HomePage> {
+  int selectedTimeFrame = 0;
+  final List<String> timeFrames = ['3D', '7D', '14D', '30D', '90D'];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Glucose Tracker'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.analytics),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => ChartsPage(records: _records),
+      body: Stack(
+        alignment: Alignment.center,
+        children: [
+          Column(
+            children: [
+              _buildHeader(),
+              Expanded(child: _buildLogList()),
+            ],
+          ),
+          // Nút ADD LOGS nằm giữa header
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 280,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: ElevatedButton(
+                onPressed: () {},
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  shadowColor: Colors.black26,
+                  elevation: 15,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
                 ),
-              );
-            },
+                child: const Text(
+                  'ADD LOGS',
+                  style: TextStyle(
+                    color: Colors.black87,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       ),
-      drawer: Drawer(
-        child: ListView(
 
-
-          padding: EdgeInsets.zero,
-          children: [
-            UserAccountsDrawerHeader(
-              accountName: Text(_currentUser?.displayName ?? 'Người dùng'),
-
-              accountEmail: Text(_currentUser?.email ?? 'Email chưa xác định'),
-              currentAccountPicture: const CircleAvatar(
-                child: Icon(Icons.person, size: 40),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.person),
-              title: const Text('Hồ sơ người dùng'),
-              onTap: () {
-                Navigator.pop(context);
-                // TODO: điều hướng tới trang hồ sơ nếu có
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.settings),
-              title: const Text('Cài đặt'),
-              onTap: () {
-                Navigator.pop(context);
-                // TODO: điều hướng tới trang cài đặt nếu có
-              },
-            ),
-      ListTile(
-        leading: const Icon(Icons.logout),
-        title: const Text('Đăng xuất'),
-        onTap: () async {
-          try {
-            await FirebaseAuth.instance.signOut();
-            if (context.mounted) {
-              Navigator.of(context).pushReplacementNamed('/login'); // Đưa về màn hình login
-            }
-          } catch (e) {
-            print(' Lỗi khi đăng xuất: $e');
-          }
+      // 👇 Thêm thanh chuyển trang dưới cùng (Bottom Navigation)
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: 0, // hoặc trang hiện tại
+        onTap: (index) {
+          // TODO: Thêm logic chuyển tab tại đây nếu cần
         },
+        selectedItemColor: Colors.black,
+        unselectedItemColor: Colors.grey,
+        showUnselectedLabels: true,
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.insights),
+            label: 'Insight',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.show_chart),
+            label: 'Graph',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.medication),
+            label: 'Medication',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.settings),
+            label: 'Settings',
+          ),
+        ],
       ),
-          ],
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: _valueController,
-              decoration: const InputDecoration(
-                labelText: 'Mức đường huyết (mg/dL)',
-                border: OutlineInputBorder(),
-              ),
-              keyboardType: TextInputType.number,
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _notesController,
-              decoration: const InputDecoration(
-                labelText: 'Ghi chú (ăn uống, thuốc, cảm xúc...)',
-                border: OutlineInputBorder(),
-              ),
-              keyboardType: TextInputType.text,
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextButton.icon(
-                    onPressed: () => _selectDate(context),
-                    icon: const Icon(Icons.calendar_today),
-                    label: Text(DateFormat('yyyy-MM-dd').format(_selectedDate)),
+    );
+  }
+
+
+
+
+  Widget _buildHeader() {
+    return ClipPath(
+      clipper: HeaderClipper(),
+      child: Container(
+        color: const Color(0xFF5A9BF6),
+        padding: const EdgeInsets.only(top: 10, bottom: 40, left: 20, right: 20),
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const CircleAvatar(
+                    radius: 20,
+                    backgroundColor: Colors.white24,
+                    child: Icon(Icons.person, color: Colors.white),
                   ),
-                ),
-                Expanded(
-                  child: TextButton.icon(
-                    onPressed: () => _selectTime(context),
-                    icon: const Icon(Icons.access_time),
-                    label: Text(_selectedTime.format(context)),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _addRecord,
-                child: const Text(
-                    'Thêm ghi nhận',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-
-                ),
+                  const Text('History', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                  IconButton(
+                    icon: const Icon(Icons.notifications_none, color: Colors.white, size: 26),
+                    onPressed: () {},
+                  )
+                ],
               ),
-            ),
-            const Divider(height: 30),
-            const Text(
-              'Lịch sử ghi nhận',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 10),
-
-            ListView(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              children: [
-                ..._records.take(7).map((record) => MeasurementCard(record: record)).toList(),
-
-                if (_records.length > 3)
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white60,
-                          foregroundColor: Colors.black,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(30),
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-
+              const SizedBox(height: 10),
+              Container(
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(timeFrames.length, (index) {
+                    bool selected = index == selectedTimeFrame;
+                    return GestureDetector(
+                      onTap: () => setState(() => selectedTimeFrame = index),
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: selected ? Colors.white : Colors.transparent,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: selected
+                              ? [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.15),
+                              offset: const Offset(0, 3),
+                              blurRadius: 6,
+                            )
+                          ]
+                              : null,
                         ),
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => HistoryPage(records: _records),
-                            ),
-                          );
-                        },
-                        child: const Text(
-                          'Xem tất cả lịch sử',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        child: Text(
+                          timeFrames[index],
+                          style: TextStyle(
+                            color: selected ? const Color(0xFF5A9BF6) : Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
                         ),
                       ),
-                    ),
-                  ),
+                    );
+                  }),
+                ),
+              ),
+              const SizedBox(height: 25),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: const [
+                  StatColumn(label: 'Avg', value: '120'),
+                  StatColumn(label: 'Prior Avg', value: '100'),
+                  StatColumn(label: 'Low', value: '85'),
+                  StatColumn(label: 'High', value: '200'),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: const [
+                    Icon(Icons.info_outline, size: 16, color: Colors.black45),
+                    SizedBox(width: 6),
+                    Text('A1C N/A', style: TextStyle(color: Colors.black54, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Tags', style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 16)),
+                  Text('All Logs', style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 16)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
-              ],
-            )
+  Widget _buildAddLogButton() {
+    return Center(
+      child: ElevatedButton(
+        onPressed: () {},
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.white,
+          shadowColor: Colors.black26,
+          elevation: 15,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        ),
+        child: const Text(
+          'ADD LOGS',
+          style: TextStyle(
+            color: Colors.black87,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
 
-
+  Widget _buildLogList() {
+    return Expanded(
+      child: Container(
+        color: Colors.white,
+        child: ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          children: const [
+            SizedBox(height: 40), // ← thêm khoảng cách này
+            Center(
+              child: Text('Yesterday',
+                  style: TextStyle(
+                      color: Colors.grey,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold)),
+            ),
+            SizedBox(height: 10),
+            GlucoseLogTile(
+                icon: Icons.water_drop,
+                value: '200 mg/dL',
+                time: '11:48',
+                tags: [],
+                notes: null),
+            GlucoseLogTile(
+                icon: Icons.water_drop,
+                value: '188 mg/dL',
+                time: '10:18',
+                tags: ['Before Dinner', 'Abnormal', 'After Exercise'],
+                notes: 'Good sleep'),
+            MedicationLogTile(
+                medicationName: 'Canagliflozin',
+                time: '09:53',
+                notes: 'Medication working well',
+                tags: ['Normal', 'Before Dinner']),
+            WeightLogTile(weight: '149 lbs', time: '08:30', notes: 'Slightly lower'),
+            SizedBox(height: 70),
           ],
         ),
       ),
     );
   }
+
 }
